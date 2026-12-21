@@ -16,14 +16,28 @@ defmodule Leex.Util.Core do
 
   defp get_included_functions do
     quote do
+      @doc """
+      Returns a human readable message for the error description of an
+      `{:error, {line, module, description}, line}` result.
+      """
       def format_error({:illegal, error}) do
         "illegal characters #{inspect(error)}"
       end
 
       def format_error({:user, error}), do: error
 
+      @doc """
+      Scans the whole `string`, counting lines from 1.
+
+      Returns `{:ok, tokens, end_line}` or `{:error, {line, module, description}, end_line}`.
+      """
       def string(string), do: string(string, 1)
 
+      @doc """
+      Scans the whole `string`, counting lines from `line`.
+
+      See `string/1`.
+      """
       def string(string, line), do: string(string, line, string, [])
 
       defp string("", line, "", tokens) do
@@ -88,8 +102,22 @@ defmodule Leex.Util.Core do
         {:error, {line, __MODULE__, {:user, error}}, line}
       end
 
+      @doc """
+      Scans the next token from a chunk of input, counting lines from 1.
+
+      Start with `[]` as the `continuation`. It returns
+
+        * `{:done, {:ok, token, line}, rest}` - a token and the rest of the input
+        * `{:done, {:eof, line}, :eof}` - the end of the input
+        * `{:done, {:error, error_info, line}, rest}` - an error
+        * `{:more, continuation}` - more input is needed; call `token/2` again with
+          the continuation and the next chunk, or with `:eof` when there is no more input
+      """
       def token(continuation, string), do: token(continuation, string, 1)
 
+      @doc """
+      Like `token/2`, but counts lines from `line`.
+      """
       def token([], string, line) do
         token(yystate(), string, line, string, 0, line, :reject, 0)
       end
@@ -218,8 +246,29 @@ defmodule Leex.Util.Core do
         {:done, {:error, {line, __MODULE__, {:user, error}}, line}, string}
       end
 
+      @doc """
+      Scans tokens from a chunk of input until an `:end_token` or the end of the
+      input, counting lines from 1.
+
+      Start with `[]` as the `continuation`. It returns
+
+        * `{:done, {:ok, tokens, line}, rest}` - the tokens that were found
+        * `{:done, {:eof, line}, :eof}` - the end of the input without any token
+        * `{:done, {:error, error_info, line}, rest}` - an error; the rest of the
+          input up to the next `:end_token` is skipped
+        * `{:more, continuation}` - more input is needed; call `tokens/2` again with
+          the continuation and the next chunk, or with `:eof` when there is no more input
+
+      For a complete string:
+
+          {:more, continuation} = MyLexer.tokens([], "1 2 3")
+          {:done, {:ok, tokens, _line}, :eof} = MyLexer.tokens(continuation, :eof)
+      """
       def tokens(continuation, string), do: tokens(continuation, string, 1)
 
+      @doc """
+      Like `tokens/2`, but counts lines from `line`.
+      """
       def tokens([], string, line) do
         tokens(yystate(), string, line, string, 0, line, [], :reject, 0)
       end

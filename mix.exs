@@ -11,7 +11,8 @@ defmodule Leex.MixProject do
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       package: package(),
-      description: description()
+      description: description(),
+      docs: docs()
     ]
   end
 
@@ -21,6 +22,14 @@ defmodule Leex.MixProject do
       files: ~w(lib .formatter.exs mix.exs README* LICENSE),
       licenses: ["Apache-2.0"],
       links: %{"GitHub" => "https://github.com/fabsolute/leex-elixir"}
+    ]
+  end
+
+  def docs() do
+    [
+      main: "Leex",
+      extras: ["README.md"],
+      source_url: "https://github.com/fabsolute/leex-elixir"
     ]
   end
 
