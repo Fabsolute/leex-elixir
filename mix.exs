@@ -6,7 +6,7 @@ defmodule Leex.MixProject do
       app: :leex,
       name: "Leex",
       source_url: "https://github.com/fabsolute/leex-elixir",
-      version: "0.1.1",
+      version: "0.1.2",
       elixir: "~> 1.14",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
@@ -18,14 +18,14 @@ defmodule Leex.MixProject do
   def package() do
     [
       name: "leex",
-      files: ~w(lib .formatter.exs mix.exs README*),
+      files: ~w(lib .formatter.exs mix.exs README* LICENSE),
       licenses: ["Apache-2.0"],
       links: %{"GitHub" => "https://github.com/fabsolute/leex-elixir"}
     ]
   end
 
   def description() do
-    "Leex is an open source implementation of :erlang.leex."
+    "Leex is an Elixir port of the Erlang lexical analyzer generator :leex."
   end
 
   # Run "mix help compile.app" to learn about applications.

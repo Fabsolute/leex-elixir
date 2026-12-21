@@ -53,7 +53,7 @@ defmodule Leex.Util.Regex do
     end
   end
 
-  defp re_seq1(<<c, _rest::binary>> = string, sub_number) when c != ?| and c != ?) do
+  defp re_seq1(<<c::utf8, _rest::binary>> = string, sub_number) when c != ?| and c != ?) do
     {regex, sub_number, string} = re_repeat(string, sub_number)
     {regex2, sub_number, string} = re_seq1(string, sub_number)
     {[regex | regex2], sub_number, string}
@@ -112,7 +112,7 @@ defmodule Leex.Util.Regex do
     {{:lit, [regex]}, sub_number, string}
   end
 
-  defp re_single(<<c, string::binary>>, sub_number) do
+  defp re_single(<<c::utf8, string::binary>>, sub_number) do
     if Util.special_char(c) do
       Util.parse_error({:illegal_char, [c]})
     else
@@ -124,15 +124,15 @@ defmodule Leex.Util.Regex do
   defp re_char_class(<<?], string::binary>>), do: re_char_class(string, [?]])
   defp re_char_class(string), do: re_char_class(string, [])
 
-  defp re_char_class(<<c, string::binary>>, regex) when c != ?] do
+  defp re_char_class(<<c::utf8, string::binary>>, regex) when c != ?] do
     case re_char(c, string) do
-      {char_value, <<?-, c2, string_2::binary>>} when c2 != ?] ->
+      {char_value, <<?-, c2::utf8, string_2::binary>>} when c2 != ?] ->
         case re_char(c2, string_2) do
           {char_value_2, string_3} when char_value < char_value_2 ->
             re_char_class(string_3, [{:range, char_value, char_value_2} | regex])
 
           {_, string_3} ->
-            Util.parse_error({:char_class, Util.string_between(<<c>> <> string, string_3)})
+            Util.parse_error({:char_class, Util.string_between(<<c::utf8>> <> string, string_3)})
         end
 
       {c, string} ->
@@ -157,7 +157,7 @@ defmodule Leex.Util.Regex do
     Util.parse_error({:illegal_char, "\\x"})
   end
 
-  defp re_char(?\\, <<c, string::binary>>), do: {Util.escape_char(c), string}
+  defp re_char(?\\, <<c::utf8, string::binary>>), do: {Util.escape_char(c), string}
   defp re_char(?\\, ""), do: Util.parse_error({:unterminated, "\\"})
   defp re_char(c, string), do: {c, string}
 
@@ -167,7 +167,10 @@ defmodule Leex.Util.Regex do
   defp re_hex(<<?}, string::binary>>, list_of_hex) do
     list_of_hex = Enum.reverse(list_of_hex)
 
-    case List.to_integer(list_of_hex, 16) do
+    case if(list_of_hex == [], do: :error, else: List.to_integer(list_of_hex, 16)) do
+      :error ->
+        Util.parse_error({:unterminated, "\\x{"})
+
       c when c <= 0x10FFFF ->
         {c, string}
 

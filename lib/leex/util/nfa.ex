@@ -36,7 +36,7 @@ defmodule Leex.Util.NFA do
        %Leex.NfaState{no: first_state, edges: [{:epsilon, next_state}, {:epsilon, end_state}]},
        %Leex.NfaState{no: end_state_2, edges: [{:epsilon, next_state}, {:epsilon, end_state}]}
        | nfa
-     ], next_state + 1, end_state}
+     ], next_state_2 + 1, end_state}
   end
 
   defp build_nfa({:pclosure, regex}, next_state, first_state, nfa) do

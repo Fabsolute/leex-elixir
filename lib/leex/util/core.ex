@@ -3,7 +3,9 @@ defmodule Leex.Util.Core do
 
   def generate_functions(rules, defs) do
     included_functions = get_included_functions()
-    {regex_actions, actions} = get_actions(rules, defs)
+    # leex applies the most recently defined macro first, so that a definition
+    # can refer to the ones defined before it.
+    {regex_actions, actions} = get_actions(rules, Enum.reverse(defs))
     {dfa, dfa_first} = Util.DFA.make_dfa(regex_actions)
 
     action_functions = generate_action_functions(actions)
@@ -15,7 +17,7 @@ defmodule Leex.Util.Core do
   defp get_included_functions do
     quote do
       def format_error({:illegal, error}) do
-        "illegal characters #{error}"
+        "illegal characters #{inspect(error)}"
       end
 
       def format_error({:user, error}), do: error
@@ -40,8 +42,7 @@ defmodule Leex.Util.Core do
 
           # After a non-accepting state
           {:reject, _alen, tlen, _string, line_1, _s} ->
-            {:error, {:line, __MODULE__, {:illegal, yypre(token_string, tlen + 1)}}, line_1,
-             tokens}
+            {:error, {line, __MODULE__, {:illegal, yypre(token_string, tlen + 1)}}, line_1}
 
           {accept, alen, tlen, _string, line_1, _s} ->
             token_string_2 = yysuf(token_string, alen)
@@ -89,7 +90,7 @@ defmodule Leex.Util.Core do
 
       def token(continuation, string), do: token(continuation, string, 1)
 
-      def token(string, [], line) do
+      def token([], string, line) do
         token(yystate(), string, line, string, 0, line, :reject, 0)
       end
 
@@ -102,7 +103,7 @@ defmodule Leex.Util.Core do
           state,
           string,
           line,
-          token_string <> string,
+          yycat(token_string, string),
           token_len,
           token_line,
           accept_action,
@@ -131,7 +132,7 @@ defmodule Leex.Util.Core do
 
           # Accepting transition state, can take more chars.
           # Need more chars to check
-          {accept_action, accept_len, [], line, state} ->
+          {accept_action, accept_len, "", line, state} ->
             {:more,
              {:token, state, line, token_string, accept_len, token_line, accept_action,
               accept_len}}
@@ -146,7 +147,7 @@ defmodule Leex.Util.Core do
 
           # After a non-accepting state, maybe reach accept state later.
           # Need more chars to check
-          {accept_action, accept_len, token_len, [], line, state} ->
+          {accept_action, accept_len, token_len, "", line, state} ->
             {:more,
              {:token, state, line, token_string, token_len, token_line, accept_action, accept_len}}
 
@@ -233,7 +234,7 @@ defmodule Leex.Util.Core do
           state,
           string,
           line,
-          token_val <> string,
+          yycat(token_val, string),
           token_len,
           token_line,
           tokens,
@@ -252,7 +253,7 @@ defmodule Leex.Util.Core do
           state,
           string,
           line,
-          token_val <> string,
+          yycat(token_val, string),
           token_len,
           token_line,
           error,
@@ -284,7 +285,7 @@ defmodule Leex.Util.Core do
 
           # Accepting transition state, can take more chars.
           # Need more chars to check
-          {accept_action, accept_len, [], line, state} ->
+          {accept_action, accept_len, "", line, state} ->
             {:more,
              {:tokens, state, line, token_val, accept_len, token_line, tokens, accept_action,
               accept_len}}
@@ -300,7 +301,7 @@ defmodule Leex.Util.Core do
 
           # After a non-accepting state, maybe reach accept state later.
           # Need more chars to check
-          {accept_action, accept_len, token_len, [], line, state} ->
+          {accept_action, accept_len, token_len, "", line, state} ->
             {:more,
              {:tokens, state, line, token_val, token_len, token_line, tokens, accept_action,
               accept_len}}
@@ -398,7 +399,7 @@ defmodule Leex.Util.Core do
             )
 
           # After an accepting state
-          {accept_action, accept_len, [], line, string} ->
+          {accept_action, accept_len, "", line, string} ->
             {:more,
              {:skip_tokens, string, line, token_val, accept_len, token_line, error, accept_action,
               accept_len}}
@@ -412,7 +413,7 @@ defmodule Leex.Util.Core do
             )
 
           # After a non-accepting state
-          {accept_action, accept_len, token_len, [], line, string} ->
+          {accept_action, accept_len, token_len, "", line, string} ->
             {:more,
              {:skip_tokens, string, line, token_val, token_len, token_line, error, accept_action,
               accept_len}}
@@ -464,13 +465,34 @@ defmodule Leex.Util.Core do
 
       defp yyrev(list), do: Enum.reverse(list)
       defp yyrev(list, tail), do: Enum.reverse(list, tail)
-      defp yypre(string, n), do: String.slice(string, 0..(n - 1))
-      defp yysuf(string, n), do: String.slice(string, n..-1)
+      defp yycat(token_string, :eof), do: token_string
+      defp yycat(token_string, string), do: token_string <> string
+
+      # The DFA counts codepoints, so a prefix/suffix of n characters has to be
+      # cut on codepoint boundaries (bytes that are not valid UTF-8 count as one).
+      defp yypre(string, n), do: binary_part(string, 0, yybytes(string, n, 0))
+
+      defp yysuf(string, n) do
+        bytes = yybytes(string, n, 0)
+        binary_part(string, bytes, byte_size(string) - bytes)
+      end
+
+      defp yybytes(_string, 0, bytes), do: bytes
+      defp yybytes("", _n, bytes), do: bytes
+
+      defp yybytes(<<c::utf8, string::binary>>, n, bytes),
+        do: yybytes(string, n - 1, bytes + byte_size(<<c::utf8>>))
+
+      defp yybytes(<<_, string::binary>>, n, bytes), do: yybytes(string, n - 1, bytes + 1)
 
       defp adjust_line(token_len, token_len, _string, line), do: line
 
       defp adjust_line(token_len, accept_len, <<?\n, string::binary>>, line) do
         adjust_line(token_len - 1, accept_len, string, line - 1)
+      end
+
+      defp adjust_line(token_len, accept_len, <<_::utf8, string::binary>>, line) do
+        adjust_line(token_len - 1, accept_len, string, line)
       end
 
       defp adjust_line(token_len, accept_len, <<_, string::binary>>, line) do
@@ -526,17 +548,22 @@ defmodule Leex.Util.Core do
            actions ++ [{index, context, token_val, token_len, token_line}]}
 
         {:error, error} ->
-          throw(error)
+          raise CompileError,
+            description: "leex: invalid rule #{inspect(rule)}: #{format_regex_error(error)}"
       end
     end)
   end
 
+  defp format_regex_error({:regexp, {:illegal_char, char}}),
+    do: "illegal character #{inspect(char)}"
+
+  defp format_regex_error({:regexp, {:unterminated, what}}), do: "unterminated #{what}"
+  defp format_regex_error({:regexp, {:char_class, what}}), do: "illegal character class #{what}"
+  defp format_regex_error(error), do: inspect(error)
+
   defp prep_actions(actions) do
     actions
     |> Enum.map(fn
-      {action, :empty_action} ->
-        {action, :empty_action}
-
       {action, code, token_val, token_len, token_line} ->
         vars =
           [
@@ -675,19 +702,19 @@ defmodule Leex.Util.Core do
 
   defp get_head_max(state, min, action, alen) do
     [
-      "defp yystate(#{state}, <<c,ics::binary>>, line, tlen, #{action}, #{alen}) when c >= #{min} do"
+      "defp yystate(#{state}, <<c::utf8,ics::binary>>, line, tlen, #{action}, #{alen}) when c >= #{min} do"
     ]
   end
 
   defp get_head_range(state, min, max, action, alen) do
     [
-      "defp yystate(#{state}, <<c,ics::binary>>, line, tlen, #{action}, #{alen}) when c >= #{min} and c <= #{max} do"
+      "defp yystate(#{state}, <<c::utf8,ics::binary>>, line, tlen, #{action}, #{alen}) when c >= #{min} and c <= #{max} do"
     ]
   end
 
   defp get_head_1(state, char, action, alen) do
     [
-      "defp yystate(#{state}, <<#{char},ics::binary>>, line, tlen, #{action}, #{alen}) do"
+      "defp yystate(#{state}, <<#{char}::utf8,ics::binary>>, line, tlen, #{action}, #{alen}) do"
     ]
   end
 

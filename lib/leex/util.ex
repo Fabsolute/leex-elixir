@@ -15,7 +15,7 @@ defmodule Leex.Util do
   end
 
   def string_between(string_1, string_2) do
-    String.slice(string_1, 0, String.length(string_1) - String.length(string_2))
+    binary_part(string_1, 0, byte_size(string_1) - byte_size(string_2))
   end
 
   def escape_char(?n), do: ?\n
@@ -60,7 +60,6 @@ defmodule Leex.Util do
   defp in_crs(_cr, []), do: false
 
   defp eclosure([state | states], nfa, eclosure) do
-
     %Leex.NfaState{edges: edges} = elem(nfa, state - 1)
 
     eclosure(
