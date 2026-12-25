@@ -1,12 +1,14 @@
 defmodule Leex.MixProject do
   use Mix.Project
 
+  @version "0.1.2"
+
   def project do
     [
       app: :leex,
       name: "Leex",
       source_url: "https://github.com/fabsolute/leex-elixir",
-      version: "0.1.2",
+      version: @version,
       elixir: "~> 1.14",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
@@ -29,6 +31,7 @@ defmodule Leex.MixProject do
     [
       main: "Leex",
       extras: ["README.md"],
+      source_ref: "v#{@version}",
       source_url: "https://github.com/fabsolute/leex-elixir"
     ]
   end
@@ -47,7 +50,7 @@ defmodule Leex.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:ex_doc, "~> 0.29.2", only: :dev, runtime: false}
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false}
     ]
   end
 end

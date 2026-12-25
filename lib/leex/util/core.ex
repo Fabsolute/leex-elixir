@@ -1,4 +1,6 @@
 defmodule Leex.Util.Core do
+  @moduledoc false
+
   alias Leex.Util
 
   def generate_functions(rules, defs) do

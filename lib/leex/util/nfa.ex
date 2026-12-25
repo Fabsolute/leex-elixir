@@ -1,4 +1,6 @@
 defmodule Leex.Util.NFA do
+  @moduledoc false
+
   alias Leex.Util
 
   def build_combined_nfa(regex_actions) do

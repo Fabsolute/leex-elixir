@@ -1,4 +1,6 @@
 defmodule Leex.Util do
+  @moduledoc false
+
   alias Leex.Util.OrdSet
 
   defguard is_hex(c)

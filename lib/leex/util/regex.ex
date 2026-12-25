@@ -1,4 +1,6 @@
 defmodule Leex.Util.Regex do
+  @moduledoc false
+
   alias Leex.Util
   require Util
 

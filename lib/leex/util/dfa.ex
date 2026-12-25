@@ -1,4 +1,6 @@
 defmodule Leex.Util.DFA do
+  @moduledoc false
+
   alias Leex.Util.NFA
   alias Leex.Util
   alias Leex.Util.OrdSet
