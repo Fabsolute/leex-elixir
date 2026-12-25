@@ -15,7 +15,9 @@ defmodule Leex.Util.Core do
   end
 
   defp get_included_functions do
-    quote do
+    # Which `*_cont` clauses are reachable depends on the actions of the lexer, so
+    # mark the code as generated to keep the compiler from warning about the others.
+    quote generated: true do
       @doc """
       Returns a human readable message for the error description of an
       `{:error, {line, module, description}, line}` result.
